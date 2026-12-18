@@ -428,7 +428,11 @@ func (stmt *Stmt) write() error {
 		stmt.temporaryLobs = append(stmt.temporaryLobs, par.collectLocators()...)
 	}
 	session := stmt.connection.session
-	if !stmt.parse && !stmt.reSendParDef {
+	// A query runs again through the same execute call (0x5E) as its first run, without the parse: through the
+	// short re-execute call (0x4E) the server sends every row in full, without the row compression it uses for
+	// the first run. A query with LOB or LONG columns keeps the short call, which its LOB prefetch relies on.
+	reRunQuery := stmt.stmtType == SELECT && !stmt._hasBLOB && !stmt._hasLONG
+	if !stmt.parse && !stmt.reSendParDef && !reRunQuery {
 		exeOf := 0
 		execFlag := 0
 		count := 1
